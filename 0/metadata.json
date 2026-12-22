@@ -1,0 +1,85 @@
+{
+  "cli_version": "0.14.1",
+  "checkpoint_id": "01MAF1VWY4WTFCWMH9T3SFXNZR",
+  "session_id": "01a29e17-705a-74d4-9a0f-73e0e791a95e",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-22T14:18:13.752558695Z",
+  "branch": "adver-rev-20261222",
+  "checkpoints_count": 1,
+  "files_touched": [
+    ".mem/frontend/csp.md",
+    ".mem/frontend/summary.md",
+    ".mem/http/composition.md",
+    ".mem/mem-map.md",
+    "CHANGELOG.md",
+    "README.md",
+    "internal/httpapp/app.go",
+    "internal/httpapp/app_test.go",
+    "static/datastar.js",
+    "static/pwa-install.js",
+    "static/sw-register.js",
+    "views/home/home_content.templ",
+    "views/home/home_content_templ.go",
+    "views/layout/base.templ",
+    "views/layout/base_templ.go"
+  ],
+  "agent": "Pi",
+  "model": "auto",
+  "turn_id": "80e9a0c777d1",
+  "checkpoint_transcript_start": 64,
+  "transcript_lines_at_start": 64,
+  "compact_transcript_start": 24,
+  "token_usage": {
+    "input_tokens": 40319,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 474868,
+    "output_tokens": 6220,
+    "api_call_count": 6
+  },
+  "session_token_usage": {
+    "input_tokens": 201403,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 1543636,
+    "output_tokens": 21932,
+    "api_call_count": 28
+  },
+  "redaction": {
+    "replacements": 0,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 0,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "skill_events_version": 1,
+  "skill_events": [
+    {
+      "id": "pi-skill-factory-2026-12-22T14:11:13.312Z-0",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "factory"
+      },
+      "source": {
+        "agent": "pi",
+        "signal": "input_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "80e9a0c777d1",
+      "timestamp": "2026-12-22T14:11:13.312Z",
+      "native": {
+        "command": "/skill:factory"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/skill:factory",
+        "default_collapsed": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "cli_version": "0.14.1",
+  "checkpoint_id": "01MAF1VWY4WTFCWMH9T3SFXNZR",
+  "strategy": "manual-commit",
+  "branch": "adver-rev-20261222",
+  "checkpoints_count": 1,
+  "files_touched": [
+    ".mem/frontend/csp.md",
+    ".mem/frontend/summary.md",
+    ".mem/http/composition.md",
+    ".mem/mem-map.md",
+    "CHANGELOG.md",
+    "README.md",
+    "internal/httpapp/app.go",
+    "internal/httpapp/app_test.go",
+    "static/datastar.js",
+    "static/pwa-install.js",
+    "static/sw-register.js",
+    "views/home/home_content.templ",
+    "views/home/home_content_templ.go",
+    "views/layout/base.templ",
+    "views/layout/base_templ.go"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": ""
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 40319,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 474868,
+    "output_tokens": 6220,
+    "api_call_count": 6
+  },
+  "redaction": {
+    "replacements": 0,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 0,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
