@@ -5,6 +5,8 @@ Index of `.mem/`. Read this first, then `terminology.md` and `summary.md`, then 
 - [summary.md](summary.md) - project snapshot
 - [terminology.md](terminology.md) - domain terms
 - [practices.md](practices.md) - patterns that recur in the code
+- [ci/](ci/summary.md) - GitHub Actions CI and deploy pipeline
+  - [deploy-pipeline.md](ci/deploy-pipeline.md) - SHA-pinned actions, branch sanitization, tools pattern
 - [http/](http/summary.md) - HTTP request-serving surface
   - [composition.md](http/composition.md) - `httpapp` seam and the `main.go` boundary
   - [cors.md](http/cors.md) - CORS scope on app routes

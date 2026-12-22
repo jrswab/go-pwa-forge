@@ -69,6 +69,7 @@ Visit `http://localhost:3000` to see your application running.
 ├── init.sh                       # One-shot bootstrap for a new project
 ├── Makefile
 ├── tailwind.config.js
+├── tools.go                      # Build-tagged pins for templ and golangci-lint
 ├── go.mod
 └── go.sum
 ```
@@ -84,8 +85,8 @@ Visit `http://localhost:3000` to see your application running.
 
 ### Available Commands
 
-- `make gen` - Regenerates `_templ.go` files from `.templ` sources. Runs templ at the version pinned in `go.mod` (`go run ... generate`); no local templ install is needed
-- `make lint` - Installs and runs golangci-lint v2.1.6 over `./...`
+- `make gen` - Regenerates `_templ.go` files from `.templ` sources. Runs templ at the version pinned in `go.mod` (`go run github.com/a-h/templ/cmd/templ generate`), checksummed through `go.sum` via `tools.go`; no local templ install is needed
+- `make lint` - Runs golangci-lint v2.1.6 over `./...` (`go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint run ./...`), checksummed through `go.sum` via `tools.go`; no local install is needed
 - `make test` - Runs `go test -race -v` with a coverage profile (`coverage.out`)
 - `make coverage` - Prints per-function coverage from `coverage.out` (`go tool cover -func`). Run `make test` first; it writes the profile
 - `make run` - Runs `make gen`, then `go run main.go -l` (serves on `:3000`)
@@ -94,12 +95,12 @@ Visit `http://localhost:3000` to see your application running.
 
 ## Deployment
 
-The template includes two GitHub Actions workflows. Both lint jobs run `make check`, using the golangci-lint version pinned in `Makefile`. Both test jobs run `go test -race ./...` with default vet checks enabled:
+The template includes two GitHub Actions workflows. Every action is pinned to a full commit SHA. Both lint jobs run `make check`, using the golangci-lint version pinned in `go.mod`/`go.sum` via `tools.go`. Both test jobs run `go test -race ./...` with default vet checks enabled:
 
 ### PR Workflow
 - Triggers on pushes to non-master branches
 - Runs linting and tests
-- Deploys to `/var/www/builds/<branch-name>/`
+- Deploys to `/var/www/builds/<sanitized-branch-name>/` (characters outside `[A-Za-z0-9._-]` become `-`)
 
 ### Production Workflow
 - Triggers on pushes to master
