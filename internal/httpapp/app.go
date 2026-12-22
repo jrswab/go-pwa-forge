@@ -3,6 +3,7 @@ package httpapp
 import (
 	"io/fs"
 	"net/http"
+	"path"
 	"strings"
 
 	"github.com/jrswab/go-htmx-forge/config"
@@ -69,16 +70,81 @@ func newApp(staticFS fs.FS, mediaFS fs.FS, corsOrigins []string) *chi.Mux {
 
 	r.Get("/", handlers.Home)
 
-	// Static / media: FileServer semantics; no CORS policy.
+	// Static / media: FileServer semantics, but directories never produce a
+	// filename listing; only index.html content or 404. No CORS policy.
+	staticHandler := noDirListing(staticFS, "/static")
 	r.Handle("/static/*", http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		if strings.HasSuffix(req.URL.Path, ".js") {
 			w.Header().Set("Content-Type", "application/javascript")
 		}
-		http.StripPrefix("/static/", http.FileServer(http.FS(staticFS))).ServeHTTP(w, req)
+		staticHandler.ServeHTTP(w, req)
 	}))
-	r.Handle("/media/*", http.StripPrefix("/media/", http.FileServer(http.FS(mediaFS))))
+	r.Handle("/media/*", noDirListing(mediaFS, "/media"))
 
 	return r
+}
+
+// noDirListing serves a rooted fsys mounted at mount with normal FileServer
+// semantics (files, index.html in directories, range requests, Content-Type
+// detection) but never a filename listing: a directory without index.html
+// returns 404, with or without a trailing slash. The name is cleaned against
+// the root so traversal never escapes the fsys.
+func noDirListing(fsys fs.FS, mount string) http.Handler {
+	fileServer := http.StripPrefix(mount, http.FileServer(http.FS(fsys)))
+	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		name := strings.TrimPrefix(req.URL.Path, mount)
+		name = strings.TrimPrefix(name, "/")
+		// Clean against "/" clamps any traversal to the fsys root.
+		name = path.Clean("/" + name)
+		name = strings.TrimPrefix(name, "/")
+		if name == "" {
+			name = "."
+		}
+
+		info, err := fs.Stat(fsys, name)
+		if err != nil {
+			http.NotFound(w, req)
+			return
+		}
+		if info.IsDir() {
+			// Require a non-directory index.html; a directory named
+			// index.html would otherwise let FileServer emit a listing.
+			indexInfo, err := fs.Stat(fsys, path.Join(name, "index.html"))
+			if err != nil || indexInfo.IsDir() {
+				http.NotFound(w, req)
+				return
+			}
+		}
+
+		// Directories without a trailing slash get a canonical redirect that
+		// keeps the mount prefix in Location.
+		if info.IsDir() && !strings.HasSuffix(req.URL.Path, "/") {
+			target := mount + "/"
+			if name != "." {
+				target = mount + "/" + name + "/"
+			}
+			if req.URL.RawQuery != "" {
+				target += "?" + req.URL.RawQuery
+			}
+			http.Redirect(w, req, target, http.StatusMovedPermanently)
+			return
+		}
+
+		// Serve through the plain FileServer against the prefixed URL path so
+		// index serving and range requests keep standard behavior.
+		rooted := req.Clone(req.Context())
+		u := *req.URL
+		switch {
+		case name == ".":
+			u.Path = mount + "/"
+		case info.IsDir():
+			u.Path = mount + "/" + name + "/"
+		default:
+			u.Path = mount + "/" + name
+		}
+		rooted.URL = &u
+		fileServer.ServeHTTP(w, rooted)
+	})
 }
 
 func isFileRoute(path string) bool {

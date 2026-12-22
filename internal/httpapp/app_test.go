@@ -175,6 +175,113 @@ func TestStaticAndMedia(t *testing.T) {
 	})
 }
 
+func TestDirectoryListingDisabled(t *testing.T) {
+	staticFS := fstest.MapFS{
+		"hello.txt":            &fstest.MapFile{Data: []byte("static-hello")},
+		"sub/child-static.txt": &fstest.MapFile{Data: []byte("nested-static")},
+		"withindex/index.html": &fstest.MapFile{Data: []byte("static-index-page")},
+		"withindex/other.txt":  &fstest.MapFile{Data: []byte("other-static")},
+	}
+	mediaFS := fstest.MapFS{
+		"pic.txt":                 &fstest.MapFile{Data: []byte("media-pic")},
+		"sub/child-media.txt":     &fstest.MapFile{Data: []byte("nested-media")},
+		"withindex/index.html":    &fstest.MapFile{Data: []byte("media-index-page")},
+		"bad/index.html/leak.txt": &fstest.MapFile{Data: []byte("leaked")},
+	}
+	h := New(staticFS, mediaFS, nil)
+
+	for _, tc := range []struct {
+		path      string
+		forbidden string
+	}{
+		{"/static/", "hello.txt"},
+		{"/media/", "pic.txt"},
+		{"/static", "hello.txt"},
+		{"/media", "pic.txt"},
+		{"/static/sub/", "child-static.txt"},
+		{"/media/sub/", "child-media.txt"},
+		{"/static/sub", "child-static.txt"},
+		{"/media/sub", "child-media.txt"},
+		{"/media/bad/", "leak.txt"},
+		{"/media/bad", "leak.txt"},
+	} {
+		t.Run(tc.path, func(t *testing.T) {
+			rr := httptest.NewRecorder()
+			h.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, tc.path, nil))
+			if rr.Code != http.StatusNotFound {
+				t.Fatalf("status %d, want 404 (body %q)", rr.Code, rr.Body.String())
+			}
+			body := rr.Body.String()
+			if strings.Contains(body, tc.forbidden) || strings.Contains(body, "Index of") {
+				t.Fatalf("directory listing leaked: %q", body)
+			}
+		})
+	}
+
+	for _, tc := range []struct {
+		path      string
+		want      string
+		forbidden string
+	}{
+		{"/static/withindex/", "static-index-page", "other.txt"},
+		{"/media/withindex/", "media-index-page", ""},
+	} {
+		t.Run("index "+tc.path, func(t *testing.T) {
+			rr := httptest.NewRecorder()
+			h.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, tc.path, nil))
+			if rr.Code != http.StatusOK {
+				t.Fatalf("status %d body %q", rr.Code, rr.Body.String())
+			}
+			body := rr.Body.String()
+			if !strings.Contains(body, tc.want) {
+				t.Fatalf("index body missing %q: %q", tc.want, body)
+			}
+			if tc.forbidden != "" && strings.Contains(body, tc.forbidden) {
+				t.Fatalf("directory listing leaked: %q", body)
+			}
+		})
+	}
+
+	for _, tc := range []struct {
+		path     string
+		location string
+	}{
+		{"/static/withindex", "/static/withindex/"},
+		{"/media/withindex", "/media/withindex/"},
+		{"/static/withindex?x=1", "/static/withindex/?x=1"},
+	} {
+		t.Run("index redirect "+tc.path, func(t *testing.T) {
+			rr := httptest.NewRecorder()
+			h.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, tc.path, nil))
+			if rr.Code != http.StatusMovedPermanently {
+				t.Fatalf("status %d, want 301 (body %q)", rr.Code, rr.Body.String())
+			}
+			if loc := rr.Header().Get("Location"); loc != tc.location {
+				t.Fatalf("Location %q, want %q", loc, tc.location)
+			}
+		})
+	}
+
+	t.Run("media traversal cannot escape to static", func(t *testing.T) {
+		rr := httptest.NewRecorder()
+		h.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/media/../static/hello.txt", nil))
+		if rr.Code != http.StatusNotFound {
+			t.Fatalf("status %d, want 404 (body %q)", rr.Code, rr.Body.String())
+		}
+		if strings.Contains(rr.Body.String(), "static-hello") {
+			t.Fatalf("traversal escaped media root: %q", rr.Body.String())
+		}
+	})
+
+	t.Run("media double slash canonicalizes", func(t *testing.T) {
+		rr := httptest.NewRecorder()
+		h.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/media//pic.txt", nil))
+		if rr.Code != http.StatusOK || rr.Body.String() != "media-pic" {
+			t.Fatalf("status %d body %q", rr.Code, rr.Body.String())
+		}
+	})
+}
+
 func TestCORS(t *testing.T) {
 	const permitted = "https://app.site.com"
 	const other = "https://evil.example.com"

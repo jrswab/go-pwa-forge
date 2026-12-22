@@ -5,7 +5,7 @@ Server-rendered HTML from Templ, with Datastar for client behavior. `views/layou
 ## Rules
 
 - Build behavior from `data-*` attributes and backend patches first. Write a `<script>` only where neither can (see `AGENTS.md`, Frontend: Datastar).
-- Handlers render through `handlers.Render` (`handlers/render.go`), which takes a Templ component and an explicit status.
+- Handlers render through `handlers.Render` (`handlers/render.go`), which takes a Templ component and an explicit status. On a render failure it logs the error server-side and sends the client only a generic `internal server error` message; `err.Error()` is never written to the response, and the pre-render status stays committed.
 
 ```go
 // handlers/home.go
