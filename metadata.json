@@ -1,0 +1,44 @@
+{
+  "cli_version": "0.14.1",
+  "checkpoint_id": "01MAF5M23CBYYM0V5MV3CA0CNS",
+  "strategy": "manual-commit",
+  "branch": "adver-rev-20261222",
+  "checkpoints_count": 1,
+  "files_touched": [
+    ".github/workflows/pr-workflow.yml",
+    ".mem/ci/deploy-pipeline.md",
+    "CHANGELOG.md",
+    "README.md",
+    "deploy_pipeline_test.go"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 329945,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 2929744,
+    "output_tokens": 11307,
+    "api_call_count": 13
+  },
+  "redaction": {
+    "replacements": 16,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 16,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
