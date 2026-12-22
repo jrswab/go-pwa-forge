@@ -1,0 +1,48 @@
+{
+  "cli_version": "0.14.1",
+  "checkpoint_id": "01MAF2GTCPM3MYFE8KXHNKM5QM",
+  "strategy": "manual-commit",
+  "branch": "adver-rev-20261222",
+  "checkpoints_count": 1,
+  "files_touched": [
+    ".mem/frontend/csp.md",
+    ".mem/http/composition.md",
+    ".mem/http/csrf.md",
+    ".mem/http/summary.md",
+    ".mem/mem-map.md",
+    ".mem/ops/openbsd-service.md",
+    ".mem/summary.md",
+    "CHANGELOG.md",
+    "README.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": ""
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 11265,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 649182,
+    "output_tokens": 4379,
+    "api_call_count": 4
+  },
+  "redaction": {
+    "replacements": 2,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 2,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
