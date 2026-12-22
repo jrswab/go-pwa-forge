@@ -5,12 +5,15 @@
   "branch": "adver-rev-20261222",
   "checkpoints_count": 1,
   "files_touched": [
+    ".mem/http/composition.md",
     ".mem/mem-map.md",
     ".mem/ops/openbsd-service.md",
     ".mem/ops/summary.md",
     ".mem/practices.md",
     "CHANGELOG.md",
     "README.md",
+    "main.go",
+    "main_test.go",
     "scripts/appd",
     "scripts_test.go"
   ],
@@ -24,21 +27,21 @@
     }
   ],
   "token_usage": {
-    "input_tokens": 11960,
+    "input_tokens": 17141,
     "cache_creation_tokens": 0,
-    "cache_read_tokens": 674598,
-    "output_tokens": 5101,
-    "api_call_count": 5
+    "cache_read_tokens": 585618,
+    "output_tokens": 4625,
+    "api_call_count": 4
   },
   "redaction": {
-    "replacements": 1,
+    "replacements": 2,
     "layers": {
       "betterleaks": 0,
       "connection_string": 0,
       "credential_key": 0,
       "credential_value": 0,
       "credentialed_uri": 0,
-      "entropy": 1,
+      "entropy": 2,
       "key_context": 0,
       "provider_token": 0,
       "shell_stdin": 0
