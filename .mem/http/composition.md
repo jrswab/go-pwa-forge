@@ -4,7 +4,7 @@
 
 ## Boundary
 
-- `main.go` (lifecycle): `-l` selects `:3000` (otherwise `:80`), opens `logs/site.log`, calls `config.Load(os.Getenv)`, roots `fs.Sub(static, "static")` and `os.DirFS("media")`, then calls `ListenAndServe`.
+- `main.go` (lifecycle): `-l` selects `:3000` (otherwise `:80`), opens `logs/site.log`, calls `config.Load(os.Getenv)`, roots `fs.Sub(static, "static")` and `os.DirFS("media")`, then builds the listener with `newServer(addr, handler)` and calls `ListenAndServe`. `newServer` returns an `*http.Server` with `ReadHeaderTimeout` 5s, `ReadTimeout` 15s, `WriteTimeout` 15s, `IdleTimeout` 60s, and `MaxHeaderBytes` 1 MiB.
 - `httpapp.New(staticFS, mediaFS, corsOrigins)` (`internal/httpapp/app.go`) takes rooted filesystems and returns `http.Handler`.
 
 ```go
@@ -35,6 +35,11 @@ flowchart LR
   mw --> static["/static/*"]
   mw --> media["/media/*"]
 ```
+
+## Request limits
+
+- The listener enforces per-connection header/read/write/idle deadlines and a 1 MiB header limit through `newServer` in `main.go`. Tests in `main_test.go` assert the fields are nonzero and explicit.
+- `handlers.DecodePostRequest` caps request bodies at 1 MiB (`maxPostBodyBytes`) with `http.MaxBytesReader`; over-cap bodies fail with `*http.MaxBytesError` before the full payload is buffered. Tests are in `handlers/decoder_test.go`.
 
 ## Invariants
 

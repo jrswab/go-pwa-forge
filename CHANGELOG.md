@@ -43,3 +43,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `scripts/appd`: the `daemon` comment describes the deployed server binary path, not `cmd/main.go`.
 - `views/layout/base_templ.go` is regenerated from `base.templ` with the pinned templ v0.3.819, so the committed page loads Datastar, not htmx. The htmx→Datastar replacement changed the source but left the generated file stale.
 - `.github/workflows/pr-workflow.yml` and `prod-workflow.yml`: the deploy copy step no longer lists `media/*`, which matches no tracked file; media on the server is not touched by CI.
+
+### Security
+
+- `main.go` `newServer`: the listener is built as an `*http.Server` with nonzero `ReadHeaderTimeout` (5s), `ReadTimeout` (15s), `WriteTimeout` (15s), and `IdleTimeout` (60s), plus an explicit 1 MiB `MaxHeaderBytes`, so slow clients and oversized headers cannot pin connections indefinitely. `main.go` still logs startup and calls `ListenAndServe` on that server.
+- `handlers/decoder.go` `DecodePostRequest`: request bodies are capped at 1 MiB with `http.MaxBytesReader`; an over-cap body returns `*http.MaxBytesError` without buffering the whole payload. Tests in `handlers/decoder_test.go` cover over-cap rejection, bounded reads, and an at-cap valid JSON body.

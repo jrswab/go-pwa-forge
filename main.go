@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/jrswab/go-htmx-forge/config"
 	"github.com/jrswab/go-htmx-forge/internal/httpapp"
@@ -57,9 +58,24 @@ func main() {
 
 	handler := httpapp.New(staticFS, mediaFS, cfg.CORSAllowedOrigins)
 
+	srv := newServer(port, handler)
 	log.Printf("Starting server on port %s", port)
-	if err := http.ListenAndServe(port, handler); err != nil {
+	if err := srv.ListenAndServe(); err != nil {
 		log.Fatal(err)
+	}
+}
+
+// newServer builds the HTTP listener with request deadlines and size limits so
+// slow or oversized clients cannot pin connections or exhaust memory.
+func newServer(addr string, handler http.Handler) *http.Server {
+	return &http.Server{
+		Addr:              addr,
+		Handler:           handler,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      15 * time.Second,
+		IdleTimeout:       60 * time.Second,
+		MaxHeaderBytes:    1 << 20,
 	}
 }
 
