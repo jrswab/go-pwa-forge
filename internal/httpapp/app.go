@@ -33,7 +33,9 @@ func newApp(staticFS fs.FS, mediaFS fs.FS, corsOrigins []string) *chi.Mux {
 
 	r := chi.NewRouter()
 
-	// Global middleware (order owned here).
+	// Global middleware (order owned here). Security headers are outermost so
+	// every response, including recovered panics and 404s, carries them.
+	r.Use(securityHeaders)
 	r.Use(middleware.Compress(5, "text/html", "text/css", "application/javascript", "application/json", "text/javascript"))
 	r.Use(middleware.Logger)
 	r.Use(middleware.Recoverer)
@@ -82,6 +84,23 @@ func newApp(staticFS fs.FS, mediaFS fs.FS, corsOrigins []string) *chi.Mux {
 	r.Handle("/media/*", noDirListing(mediaFS, "/media"))
 
 	return r
+}
+
+// contentSecurityPolicy allows only self-hosted scripts and styles. Datastar
+// evaluates data-* expressions with Function(), so 'unsafe-eval' is required
+// for Datastar compatibility; see .mem/frontend/csp.md.
+const contentSecurityPolicy = "default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+
+// securityHeaders sets the app-wide browser security policy on every response.
+func securityHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		h := w.Header()
+		h.Set("Content-Security-Policy", contentSecurityPolicy)
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("X-Frame-Options", "DENY")
+		h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
+		next.ServeHTTP(w, req)
+	})
 }
 
 // noDirListing serves a rooted fsys mounted at mount with normal FileServer

@@ -52,12 +52,15 @@ Visit `http://localhost:3000` to see your application running.
 │   ├── appd                      # OpenBSD rc.d service script
 │   └── init_obsd.sh              # Installs appd on OpenBSD
 ├── static/                       # Embedded and served at /static/
+│   ├── datastar.js               # Datastar v1.0.5
 │   ├── htmx.min.js               # htmx v2.0.4
 │   ├── input.css                 # Tailwind input
 │   ├── manifest.json             # PWA metadata
 │   ├── offline.html              # Served when the client is offline
 │   ├── output.css                # Committed Tailwind output
-│   └── sw.js                     # PWA service worker
+│   ├── pwa-install.js            # Device-specific PWA install instructions
+│   ├── sw.js                     # PWA service worker
+│   └── sw-register.js            # Service worker registration
 ├── views/
 │   ├── home/                     # home_content.templ + generated _templ.go
 │   └── layout/                   # base.templ + generated _templ.go

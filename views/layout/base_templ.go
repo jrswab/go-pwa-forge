@@ -55,7 +55,7 @@ func Base(title string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "\"><meta property=\"og:type\" content=\"website\"><meta property=\"og:url\" content=\"\"><meta property=\"og:image\" content=\"/media/images/logos/logo.png\"><meta property=\"og:description\" content=\"\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\"><meta name=\"mobile-web-app-capable\" content=\"yes\"><link rel=\"icon\" type=\"image/png\" sizes=\"32x32\" href=\"/media/images/favicons/favicon-32x32.png\"><link rel=\"icon\" type=\"image/png\" sizes=\"16x16\" href=\"/media/images/favicons/favicon-16x16.png\"><link rel=\"manifest\" href=\"/static/manifest.json\"><link rel=\"stylesheet\" href=\"/static/output.css\"><script type=\"module\" src=\"https://cdn.jsdelivr.net/gh/starfederation/datastar@main/bundles/datastar.js\"></script></head><body class=\"flex flex-col min-h-screen\"><div class=\"flex-grow\"><div class=\"flex flex-col max-w-prose min-h-full px-4 mx-auto mt-12\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 3, "\"><meta property=\"og:type\" content=\"website\"><meta property=\"og:url\" content=\"\"><meta property=\"og:image\" content=\"/media/images/logos/logo.png\"><meta property=\"og:description\" content=\"\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\"><meta name=\"mobile-web-app-capable\" content=\"yes\"><link rel=\"icon\" type=\"image/png\" sizes=\"32x32\" href=\"/media/images/favicons/favicon-32x32.png\"><link rel=\"icon\" type=\"image/png\" sizes=\"16x16\" href=\"/media/images/favicons/favicon-16x16.png\"><link rel=\"manifest\" href=\"/static/manifest.json\"><link rel=\"stylesheet\" href=\"/static/output.css\"><script type=\"module\" src=\"/static/datastar.js\"></script></head><body class=\"flex flex-col min-h-screen\"><div class=\"flex-grow\"><div class=\"flex flex-col max-w-prose min-h-full px-4 mx-auto mt-12\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -82,7 +82,7 @@ func Base(title string) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "</div><footer class=\"text-center font-semibold text-sm py-2\">&copy; Stoic Christian 2023+</footer></div></body><script type=\"text/javascript\">\n            if ('serviceWorker' in navigator) {\n                navigator.serviceWorker.register('/static/sw.js')\n                .then((registration) => {\n                    console.log('Service Worker registered');\n                })\n                .catch((error) => {\n                    console.error('Service Worker registration failed:', error);\n                });\n            }\n        </script></html>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "</div><footer class=\"text-center font-semibold text-sm py-2\">&copy; Stoic Christian 2023+</footer></div></body><script type=\"text/javascript\" src=\"/static/sw-register.js\"></script></html>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

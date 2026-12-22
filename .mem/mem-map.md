@@ -10,7 +10,8 @@ Index of `.mem/`. Read this first, then `terminology.md` and `summary.md`, then 
   - [cors.md](http/cors.md) - CORS scope on app routes
 - [config/](config/summary.md) - environment configuration
   - [cors-origins.md](config/cors-origins.md) - `CORS_ALLOWED_ORIGINS` parsing and validation
-- [frontend/summary.md](frontend/summary.md) - Datastar-first UI
+- [frontend/](frontend/summary.md) - Datastar-first UI
+  - [csp.md](frontend/csp.md) - app-wide CSP and the Datastar eval trade-off
 - [conventions/](conventions/summary.md) - repo rules for records and working docs
   - [anchor-tags.md](conventions/anchor-tags.md) - `@anchor:` tags and the `TAGS.md` index
   - [working-docs.md](conventions/working-docs.md) - gitignored `docs/plans/` and `docs/notes/`

@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -493,5 +494,139 @@ func TestCompressionGzip(t *testing.T) {
 	}
 	if ce := rr.Header().Get("Content-Encoding"); ce == "br" {
 		t.Fatalf("Brotli must not be configured, got Content-Encoding=br")
+	}
+}
+
+func assertSecurityHeaders(t *testing.T, rr *httptest.ResponseRecorder) {
+	t.Helper()
+	const wantCSP = "default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+	if got := rr.Header().Get("Content-Security-Policy"); got != wantCSP {
+		t.Fatalf("Content-Security-Policy %q, want %q", got, wantCSP)
+	}
+	if got := rr.Header().Get("X-Content-Type-Options"); got != "nosniff" {
+		t.Fatalf("X-Content-Type-Options %q, want nosniff", got)
+	}
+	if got := rr.Header().Get("X-Frame-Options"); got != "DENY" {
+		t.Fatalf("X-Frame-Options %q, want DENY", got)
+	}
+	if got := rr.Header().Get("Referrer-Policy"); got != "strict-origin-when-cross-origin" {
+		t.Fatalf("Referrer-Policy %q, want strict-origin-when-cross-origin", got)
+	}
+}
+
+func TestSecurityHeaders(t *testing.T) {
+	h := newTestHandler()
+
+	for _, tc := range []struct {
+		path string
+		want int
+	}{
+		{"/", http.StatusOK},
+		{"/static/hello.txt", http.StatusOK},
+		{"/media/pic.txt", http.StatusOK},
+		{"/nope", http.StatusNotFound},
+		{"/static/missing.txt", http.StatusNotFound},
+	} {
+		t.Run(tc.path, func(t *testing.T) {
+			rr := httptest.NewRecorder()
+			h.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, tc.path, nil))
+			if rr.Code != tc.want {
+				t.Fatalf("status %d, want %d (body %q)", rr.Code, tc.want, rr.Body.String())
+			}
+			assertSecurityHeaders(t, rr)
+		})
+	}
+
+	t.Run("recovered panic", func(t *testing.T) {
+		s, m := testFS()
+		mux := newApp(s, m, nil)
+		mux.Get("/__panic", func(http.ResponseWriter, *http.Request) {
+			panic("boom")
+		})
+		rr := httptest.NewRecorder()
+		mux.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/__panic", nil))
+		if rr.Code != http.StatusInternalServerError {
+			t.Fatalf("want recovered 500, got %d", rr.Code)
+		}
+		assertSecurityHeaders(t, rr)
+	})
+}
+
+func TestHomeServesLocalScriptsOnly(t *testing.T) {
+	staticFS := os.DirFS(filepath.Join("..", "..", "static"))
+	h := New(staticFS, fstest.MapFS{}, nil)
+
+	rr := httptest.NewRecorder()
+	h.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/", nil))
+	if rr.Code != http.StatusOK {
+		t.Fatalf("status %d body %q", rr.Code, rr.Body.String())
+	}
+	body := rr.Body.String()
+	if strings.Contains(body, "cdn.jsdelivr.net") {
+		t.Fatalf("home body still references CDN script: %q", body)
+	}
+	if strings.Contains(body, "get_useragent.js") {
+		t.Fatalf("home body still references missing get_useragent.js: %q", body)
+	}
+
+	scriptTag := regexp.MustCompile(`(?is)<script\b[^>]*>`)
+	srcAttr := regexp.MustCompile(`(?is)\bsrc\s*=\s*["']([^"']+)["']`)
+	tags := scriptTag.FindAllString(body, -1)
+	if len(tags) == 0 {
+		t.Fatalf("home body has no script tags: %q", body)
+	}
+	seen := map[string]bool{}
+	for _, tag := range tags {
+		m := srcAttr.FindStringSubmatch(tag)
+		if len(m) < 2 || m[1] == "" {
+			t.Fatalf("inline script tag without src: %q", tag)
+		}
+		src := m[1]
+		if !strings.HasPrefix(src, "/static/") || strings.Contains(src, "://") {
+			t.Fatalf("script src %q is not a self-hosted /static/ path", src)
+		}
+		seen[src] = true
+
+		srr := httptest.NewRecorder()
+		h.ServeHTTP(srr, httptest.NewRequest(http.MethodGet, src, nil))
+		if srr.Code != http.StatusOK {
+			t.Fatalf("GET %s status %d, want 200", src, srr.Code)
+		}
+		if ct := srr.Header().Get("Content-Type"); ct != "application/javascript" {
+			t.Fatalf("GET %s Content-Type %q, want application/javascript", src, ct)
+		}
+	}
+	for _, want := range []string{
+		"/static/datastar.js",
+		"/static/sw-register.js",
+		"/static/pwa-install.js",
+	} {
+		if !seen[want] {
+			t.Fatalf("home body missing script src %q (seen %v): %q", want, seen, body)
+		}
+	}
+
+	srr := httptest.NewRecorder()
+	h.ServeHTTP(srr, httptest.NewRequest(http.MethodGet, "/static/sw.js", nil))
+	if srr.Code != http.StatusOK {
+		t.Fatalf("GET /static/sw.js status %d, want 200", srr.Code)
+	}
+	if ct := srr.Header().Get("Content-Type"); ct != "application/javascript" {
+		t.Fatalf("GET /static/sw.js Content-Type %q, want application/javascript", ct)
+	}
+
+	orr := httptest.NewRecorder()
+	h.ServeHTTP(orr, httptest.NewRequest(http.MethodGet, "/static/offline.html", nil))
+	if orr.Code != http.StatusOK {
+		t.Fatalf("GET /static/offline.html status %d, want 200", orr.Code)
+	}
+	offline := orr.Body.String()
+	if strings.Contains(offline, "cdn.jsdelivr") {
+		t.Fatalf("offline.html still references cdn.jsdelivr: %q", offline)
+	}
+	for _, rel := range []string{`="static/`, `="media/`, `="../media/`} {
+		if strings.Contains(offline, rel) {
+			t.Fatalf("offline.html has relative asset path %q: %q", rel, offline)
+		}
 	}
 }

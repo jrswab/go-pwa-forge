@@ -16,10 +16,11 @@ handler := httpapp.New(staticFS, mediaFS, cfg.CORSAllowedOrigins)
 
 `newApp` in `internal/httpapp/app.go` sets the order:
 
-1. `middleware.Compress(5, ...)` for text/html, text/css, application/javascript, application/json, and text/javascript. Standard Chi gzip only; Brotli is not configured.
-2. `middleware.Logger`
-3. `middleware.Recoverer`
-4. CORS, only when at least one origin is configured. See [cors.md](cors.md).
+1. `securityHeaders` (outermost): sets `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, and `Referrer-Policy: strict-origin-when-cross-origin` on every response, including 404s and recovered panics. See [../frontend/csp.md](../frontend/csp.md).
+2. `middleware.Compress(5, ...)` for text/html, text/css, application/javascript, application/json, and text/javascript. Standard Chi gzip only; Brotli is not configured.
+3. `middleware.Logger`
+4. `middleware.Recoverer`
+5. CORS, only when at least one origin is configured. See [cors.md](cors.md).
 
 Routes:
 
@@ -30,7 +31,7 @@ Routes:
 ```mermaid
 flowchart LR
   main["main.go: lifecycle"] --> New["httpapp.New"]
-  New --> mw["Compress, Logger, Recoverer, CORS"]
+  New --> mw["securityHeaders, Compress, Logger, Recoverer, CORS"]
   mw --> home["GET /"]
   mw --> static["/static/* noDirListing"]
   mw --> media["/media/* noDirListing"]
@@ -40,6 +41,7 @@ flowchart LR
 
 - No route returns a filename listing. Directory responses are either `index.html` content or 404, asserted by `TestDirectoryListingDisabled` in `internal/httpapp/app_test.go`.
 - Render failures leak no internals. `TestRender_FailurePreservesIntendedStatus` in `handlers/render_test.go` asserts the body carries only the generic message while the internal detail (templ file paths) is logged server-side and the intended status stays committed.
+- Every response carries the security headers from `securityHeaders`, including static/media, 404s, and recovered panics, asserted by `TestSecurityHeaders` in `internal/httpapp/app_test.go`. The CSP keeps `'unsafe-eval'` for Datastar and `'unsafe-inline'` for the one inline style; rationale is in [../frontend/csp.md](../frontend/csp.md).
 
 ## Request limits
 
@@ -54,9 +56,9 @@ flowchart LR
 
 ## Rationale
 
-- Serving policy is one module's contract. Tests reach the real composed handler: `TestHomeOK`, `TestStaticAndMedia`, `TestDirectoryListingDisabled`, `TestCORS`, `TestRecoverer`, `TestCompressionGzip` in `internal/httpapp/app_test.go`.
+- Serving policy is one module's contract. Tests reach the real composed handler: `TestHomeOK`, `TestStaticAndMedia`, `TestDirectoryListingDisabled`, `TestCORS`, `TestRecoverer`, `TestCompressionGzip`, `TestSecurityHeaders`, `TestHomeServesLocalScriptsOnly` in `internal/httpapp/app_test.go`.
 - Rejected: assembling router and middleware in `main`. That is only testable with a process harness, and policy drifts with bootstrap.
 - Rejected: choosing filesystem roots inside `httpapp`. That couples composition to the embed and host layout.
 - `newApp` returns `*chi.Mux` so tests can register probe routes. `New` returns `http.Handler`.
 
-Related: [cors.md](cors.md), [../config/cors-origins.md](../config/cors-origins.md).
+Related: [cors.md](cors.md), [../config/cors-origins.md](../config/cors-origins.md), [../frontend/csp.md](../frontend/csp.md).
