@@ -1,0 +1,76 @@
+{
+  "cli_version": "0.14.1",
+  "checkpoint_id": "01MAF1ZJHP25CQW4FM78GGREAV",
+  "session_id": "01a29e17-705a-74d4-9a0f-73e0e791a95e",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-22T14:20:14.626806937Z",
+  "branch": "adver-rev-20261222",
+  "checkpoints_count": 1,
+  "files_touched": [
+    ".gitignore",
+    ".mem/http/composition.md",
+    ".mem/practices.md",
+    "CHANGELOG.md",
+    "main.go",
+    "main_test.go"
+  ],
+  "agent": "Pi",
+  "model": "auto",
+  "turn_id": "80e9a0c777d1",
+  "checkpoint_transcript_start": 89,
+  "transcript_lines_at_start": 89,
+  "compact_transcript_start": 36,
+  "token_usage": {
+    "input_tokens": 7615,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 536598,
+    "output_tokens": 2632,
+    "api_call_count": 5
+  },
+  "session_token_usage": {
+    "input_tokens": 323919,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 2567818,
+    "output_tokens": 28866,
+    "api_call_count": 39
+  },
+  "redaction": {
+    "replacements": 0,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 0,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "skill_events_version": 1,
+  "skill_events": [
+    {
+      "id": "pi-skill-factory-2026-12-22T14:11:13.312Z-0",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "factory"
+      },
+      "source": {
+        "agent": "pi",
+        "signal": "input_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "80e9a0c777d1",
+      "timestamp": "2026-12-22T14:11:13.312Z",
+      "native": {
+        "command": "/skill:factory"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/skill:factory",
+        "default_collapsed": true
+      }
+    }
+  ]
+}
