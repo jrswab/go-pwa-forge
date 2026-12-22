@@ -7,6 +7,7 @@ Patterns that recur in the code at HEAD.
 - **Test the composed handler.** `internal/httpapp/app_test.go` drives `httpapp.New` directly, not its internals.
 - **Bound request resources.** The listener sets header/read/write/idle timeouts and `MaxHeaderBytes` in `main.go` `newServer`, and `handlers.DecodePostRequest` caps bodies at 1 MiB with `http.MaxBytesReader`. See [http/composition.md](http/composition.md).
 - **Mark intentional limits.** Code marks deliberate limits with `// deliberate:` (see `config/config.go` and `internal/httpapp/app.go`).
+- **Runtime state stays out of Git and is mode-tightened.** `logs/` and `media/` are gitignored; `openLogFile` in `main.go` forces the log dir to `0755` and `logs/site.log` to `0640` regardless of umask or pre-existing modes. See [http/composition.md](http/composition.md).
 - **Generated code is tracked.** `_templ.go` files are committed. `make gen` regenerates them from `.templ` sources.
 - **Checks.** `make lint` runs golangci-lint v2.1.6, pinned in `Makefile`. `make test` runs `go test -race`. `make check` runs lint only. Both CI workflows (`.github/workflows/pr-workflow.yml` and `prod-workflow.yml`) run `make check` and `go test -race ./...` with default vet checks enabled.
 - **Decision rationale lives in `.mem/`.** `AGENTS.md` (Project Memory) names it as the record.

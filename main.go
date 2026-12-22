@@ -79,12 +79,25 @@ func newServer(addr string, handler http.Handler) *http.Server {
 	}
 }
 
-// openLogFile creates the parent directory if needed, then opens/creates the log file.
+// openLogFile creates the parent directory if needed, then opens/creates the log
+// file. It forces effective modes (dir 0755, file 0640) so umask and
+// pre-existing permissions cannot widen or narrow them.
 func openLogFile(path string) (*os.File, error) {
 	if dir := filepath.Dir(path); dir != "" && dir != "." {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			return nil, err
 		}
+		if err := os.Chmod(dir, 0o755); err != nil {
+			return nil, err
+		}
 	}
-	return os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o666)
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o640)
+	if err != nil {
+		return nil, err
+	}
+	if err := f.Chmod(0o640); err != nil {
+		_ = f.Close()
+		return nil, err
+	}
+	return f, nil
 }

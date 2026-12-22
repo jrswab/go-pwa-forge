@@ -4,7 +4,7 @@
 
 ## Boundary
 
-- `main.go` (lifecycle): `-l` selects `:3000` (otherwise `:80`), opens `logs/site.log`, calls `config.Load(os.Getenv)`, roots `fs.Sub(static, "static")` and `os.DirFS("media")`, then builds the listener with `newServer(addr, handler)` and calls `ListenAndServe`. `newServer` returns an `*http.Server` with `ReadHeaderTimeout` 5s, `ReadTimeout` 15s, `WriteTimeout` 15s, `IdleTimeout` 60s, and `MaxHeaderBytes` 1 MiB.
+- `main.go` (lifecycle): `-l` selects `:3000` (otherwise `:80`), opens `logs/site.log` via `openLogFile`, calls `config.Load(os.Getenv)`, roots `fs.Sub(static, "static")` and `os.DirFS("media")`, then builds the listener with `newServer(addr, handler)` and calls `ListenAndServe`. `newServer` returns an `*http.Server` with `ReadHeaderTimeout` 5s, `ReadTimeout` 15s, `WriteTimeout` 15s, `IdleTimeout` 60s, and `MaxHeaderBytes` 1 MiB.
 - `httpapp.New(staticFS, mediaFS, corsOrigins)` (`internal/httpapp/app.go`) takes rooted filesystems and returns `http.Handler`.
 
 ```go
@@ -47,6 +47,11 @@ flowchart LR
 
 - The listener enforces per-connection header/read/write/idle deadlines and a 1 MiB header limit through `newServer` in `main.go`. Tests in `main_test.go` assert the fields are nonzero and explicit.
 - `handlers.DecodePostRequest` caps request bodies at 1 MiB (`maxPostBodyBytes`) with `http.MaxBytesReader`; over-cap bodies fail with `*http.MaxBytesError` before the full payload is buffered. Tests are in `handlers/decoder_test.go`.
+
+## Runtime state and permissions
+
+- `openLogFile` creates the parent directory (when the path has one other than `.`) and forces effective modes: directory `0755` (no group/world write) and log file `0640`, independent of umask and pre-existing permissions. It opens with `0o640` then calls `f.Chmod(0o640)`, and `os.Chmod(dir, 0o755)` after `os.MkdirAll`. Tests `TestOpenLogFile_PermissionsRegardlessOfUmask` and `TestOpenLogFile_TightensPreexistingPermissions` in `main_test.go` cover umask `000`/`077` and permissive pre-existing state.
+- `.gitignore` ignores `logs/` and `media/` runtime content; no files under those paths are tracked, so starting the server leaves `git status` clean.
 
 ## Invariants
 
