@@ -54,8 +54,19 @@ jobs:
         env:
           BRANCH_NAME: ${{ github.ref_name }}
         run: |
-          SAFE_BRANCH="$(printf '%s' "$BRANCH_NAME" | sed 's/[^A-Za-z0-9._-]/-/g')"
-          BRANCH_HASH="$(printf '%s' "$BRANCH_NAME" | sha256sum | cut -c1-8)"
+          SAFE_BRANCH="$(printf '%s' "$BRANCH_NAME" | LC_ALL=C sed 's/[^A-Za-z0-9._-]/-/g' | LC_ALL=C cut -c1-200)"
+          if command -v sha256sum >/dev/null 2>&1; then
+            BRANCH_HASH="$(printf '%s' "$BRANCH_NAME" | sha256sum | cut -c1-8)"
+          elif command -v shasum >/dev/null 2>&1; then
+            BRANCH_HASH="$(printf '%s' "$BRANCH_NAME" | shasum -a 256 | cut -c1-8)"
+          elif command -v openssl >/dev/null 2>&1; then
+            BRANCH_HASH="$(printf '%s' "$BRANCH_NAME" | openssl dgst -sha256)"
+            BRANCH_HASH="${BRANCH_HASH##* }"
+            BRANCH_HASH="$(printf '%s' "$BRANCH_HASH" | cut -c1-8)"
+          else
+            echo "No SHA-256 tool available (tried sha256sum, shasum, openssl)" >&2
+            exit 1
+          fi
           printf 'name=%s-%s\n' "$SAFE_BRANCH" "$BRANCH_HASH" >> "$GITHUB_OUTPUT"
 
       - name: Copy app binary to server

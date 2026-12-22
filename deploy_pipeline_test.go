@@ -86,6 +86,9 @@ func TestPRWorkflowSanitizesBranchName(t *testing.T) {
 			if !allowed.MatchString(name) {
 				t.Fatalf("sanitized name %q contains disallowed characters", name)
 			}
+			if len(name) > 255 {
+				t.Fatalf("sanitized name length = %d, want <= 255", len(name))
+			}
 			dest := path.Clean("/var/www/builds/" + name)
 			if !strings.HasPrefix(dest, "/var/www/builds/") {
 				t.Fatalf("sanitized name %q escapes /var/www/builds/ (dest %q)", name, dest)
@@ -112,6 +115,100 @@ func runBranchSanitizer(t *testing.T, script, branch string) string {
 		t.Fatalf("read GITHUB_OUTPUT: %v", err)
 	}
 	return strings.TrimSpace(string(gotBytes))
+}
+
+func runBranchSanitizerWithPATH(t *testing.T, script, branch, pathDir string) string {
+	t.Helper()
+	out := filepath.Join(t.TempDir(), "github_output")
+	cmd := exec.Command("bash", "-c", script)
+	env := make([]string, 0, len(os.Environ())+3)
+	for _, entry := range os.Environ() {
+		if strings.HasPrefix(entry, "PATH=") {
+			continue
+		}
+		env = append(env, entry)
+	}
+	env = append(env, "PATH="+pathDir, "BRANCH_NAME="+branch, "GITHUB_OUTPUT="+out)
+	cmd.Env = env
+	if b, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("sanitize %q: %v\n%s", branch, err, b)
+	}
+	gotBytes, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatalf("read GITHUB_OUTPUT: %v", err)
+	}
+	return strings.TrimSpace(string(gotBytes))
+}
+
+func TestPRWorkflowSanitizerHashFallback(t *testing.T) {
+	workflow := readRepoFile(t, ".github/workflows/pr-workflow.yml")
+	script := extractBranchSanitizer(t, workflow)
+
+	const branch = "feature/portable-hash"
+	want := "name=feature-portable-hash-" + branchHash(branch)
+
+	cases := []struct {
+		name  string
+		tools []string
+	}{
+		{"shasum", []string{"sed", "cut", "shasum"}},
+		{"openssl", []string{"sed", "cut", "openssl"}},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			binDir := t.TempDir()
+			for _, tool := range tc.tools {
+				resolved, err := exec.LookPath(tool)
+				if err != nil {
+					t.Skipf("%s unavailable: %v", tool, err)
+				}
+				if err := os.Symlink(resolved, filepath.Join(binDir, tool)); err != nil {
+					t.Fatalf("symlink %s: %v", tool, err)
+				}
+			}
+			if _, err := os.Stat(filepath.Join(binDir, "sha256sum")); err == nil {
+				t.Fatal("test PATH unexpectedly contains sha256sum")
+			}
+			got := runBranchSanitizerWithPATH(t, script, branch, binDir)
+			if got != want {
+				t.Fatalf("GITHUB_OUTPUT with %s fallback = %q, want %q", tc.name, got, want)
+			}
+		})
+	}
+}
+
+func TestPRWorkflowSanitizerTruncatesLongBranchNames(t *testing.T) {
+	workflow := readRepoFile(t, ".github/workflows/pr-workflow.yml")
+	script := extractBranchSanitizer(t, workflow)
+
+	cases := []struct {
+		name string
+		in   string
+		want string
+	}{
+		{"300 ascii chars", strings.Repeat("a", 300), strings.Repeat("a", 200)},
+		{"247 ascii chars", strings.Repeat("b", 247), strings.Repeat("b", 200)},
+		{"long non-ascii bytes", strings.Repeat("é", 150), strings.Repeat("-", 200)},
+		{"short non-ascii bytes", "café", "caf--"},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := runBranchSanitizer(t, script, tc.in)
+			want := "name=" + tc.want + "-" + branchHash(tc.in)
+			if got != want {
+				t.Fatalf("GITHUB_OUTPUT = %q, want %q", got, want)
+			}
+			name := strings.TrimPrefix(got, "name=")
+			if len(name) > 255 {
+				t.Fatalf("sanitized name length = %d, want <= 255", len(name))
+			}
+			if len(name) != len(tc.want)+9 {
+				t.Fatalf("sanitized name length = %d, want %d", len(name), len(tc.want)+9)
+			}
+		})
+	}
 }
 
 func TestPRWorkflowSanitizerAvoidsCollisions(t *testing.T) {
