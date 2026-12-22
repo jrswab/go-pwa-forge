@@ -14,6 +14,7 @@
     "internal/httpapp/app.go",
     "internal/httpapp/app_test.go",
     "static/datastar.js",
+    "static/offline.html",
     "static/pwa-install.js",
     "static/sw-register.js",
     "views/home/home_content.templ",
@@ -31,10 +32,10 @@
     }
   ],
   "token_usage": {
-    "input_tokens": 40319,
+    "input_tokens": 114901,
     "cache_creation_tokens": 0,
-    "cache_read_tokens": 474868,
-    "output_tokens": 6220,
+    "cache_read_tokens": 487584,
+    "output_tokens": 4302,
     "api_call_count": 6
   },
   "redaction": {
