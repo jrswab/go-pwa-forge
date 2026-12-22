@@ -3,7 +3,9 @@ package httpapp
 import (
 	"io/fs"
 	"net/http"
+	"path"
 	"strings"
+	"time"
 
 	"github.com/jrswab/go-htmx-forge/config"
 	"github.com/jrswab/go-htmx-forge/handlers"
@@ -32,7 +34,9 @@ func newApp(staticFS fs.FS, mediaFS fs.FS, corsOrigins []string) *chi.Mux {
 
 	r := chi.NewRouter()
 
-	// Global middleware (order owned here).
+	// Global middleware (order owned here). Security headers are outermost so
+	// every response, including recovered panics and 404s, carries them.
+	r.Use(securityHeaders)
 	r.Use(middleware.Compress(5, "text/html", "text/css", "application/javascript", "application/json", "text/javascript"))
 	r.Use(middleware.Logger)
 	r.Use(middleware.Recoverer)
@@ -69,16 +73,114 @@ func newApp(staticFS fs.FS, mediaFS fs.FS, corsOrigins []string) *chi.Mux {
 
 	r.Get("/", handlers.Home)
 
-	// Static / media: FileServer semantics; no CORS policy.
+	// Static / media: FileServer semantics, but directories never produce a
+	// filename listing; only index.html content or 404. No CORS policy.
+	staticHandler := noDirListing(staticFS, "/static")
 	r.Handle("/static/*", http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		extendFileWriteDeadline(w)
 		if strings.HasSuffix(req.URL.Path, ".js") {
 			w.Header().Set("Content-Type", "application/javascript")
 		}
-		http.StripPrefix("/static/", http.FileServer(http.FS(staticFS))).ServeHTTP(w, req)
+		staticHandler.ServeHTTP(w, req)
 	}))
-	r.Handle("/media/*", http.StripPrefix("/media/", http.FileServer(http.FS(mediaFS))))
+	mediaHandler := noDirListing(mediaFS, "/media")
+	r.Handle("/media/*", http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		extendFileWriteDeadline(w)
+		mediaHandler.ServeHTTP(w, req)
+	}))
 
 	return r
+}
+
+// fileWriteTimeout is the per-request write bound for file downloads, longer
+// than the server-wide 15s WriteTimeout so large files are not cut off.
+const fileWriteTimeout = 5 * time.Minute
+
+// extendFileWriteDeadline raises the response write deadline for file routes.
+// It is best-effort: writers without deadline support (httptest, custom
+// wrappers) return http.ErrNotSupported, which is ignored.
+func extendFileWriteDeadline(w http.ResponseWriter) {
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(fileWriteTimeout))
+}
+
+// contentSecurityPolicy allows only self-hosted scripts and styles. Datastar
+// evaluates data-* expressions with Function(), so 'unsafe-eval' is required
+// for Datastar compatibility; see .mem/frontend/csp.md.
+const contentSecurityPolicy = "default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+
+// securityHeaders sets the app-wide browser security policy on every response.
+func securityHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		h := w.Header()
+		h.Set("Content-Security-Policy", contentSecurityPolicy)
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("X-Frame-Options", "DENY")
+		h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
+		next.ServeHTTP(w, req)
+	})
+}
+
+// noDirListing serves a rooted fsys mounted at mount with normal FileServer
+// semantics (files, index.html in directories, range requests, Content-Type
+// detection) but never a filename listing: a directory without index.html
+// returns 404, with or without a trailing slash. The name is cleaned against
+// the root so traversal never escapes the fsys.
+func noDirListing(fsys fs.FS, mount string) http.Handler {
+	fileServer := http.StripPrefix(mount, http.FileServer(http.FS(fsys)))
+	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		name := strings.TrimPrefix(req.URL.Path, mount)
+		name = strings.TrimPrefix(name, "/")
+		// Clean against "/" clamps any traversal to the fsys root.
+		name = path.Clean("/" + name)
+		name = strings.TrimPrefix(name, "/")
+		if name == "" {
+			name = "."
+		}
+
+		info, err := fs.Stat(fsys, name)
+		if err != nil {
+			http.NotFound(w, req)
+			return
+		}
+		if info.IsDir() {
+			// Require a non-directory index.html; a directory named
+			// index.html would otherwise let FileServer emit a listing.
+			indexInfo, err := fs.Stat(fsys, path.Join(name, "index.html"))
+			if err != nil || indexInfo.IsDir() {
+				http.NotFound(w, req)
+				return
+			}
+		}
+
+		// Directories without a trailing slash get a canonical redirect that
+		// keeps the mount prefix in Location.
+		if info.IsDir() && !strings.HasSuffix(req.URL.Path, "/") {
+			target := mount + "/"
+			if name != "." {
+				target = mount + "/" + name + "/"
+			}
+			if req.URL.RawQuery != "" {
+				target += "?" + req.URL.RawQuery
+			}
+			http.Redirect(w, req, target, http.StatusMovedPermanently)
+			return
+		}
+
+		// Serve through the plain FileServer against the prefixed URL path so
+		// index serving and range requests keep standard behavior.
+		rooted := req.Clone(req.Context())
+		u := *req.URL
+		switch {
+		case name == ".":
+			u.Path = mount + "/"
+		case info.IsDir():
+			u.Path = mount + "/" + name + "/"
+		default:
+			u.Path = mount + "/" + name
+		}
+		rooted.URL = &u
+		fileServer.ServeHTTP(w, rooted)
+	})
 }
 
 func isFileRoute(path string) bool {

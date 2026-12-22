@@ -11,18 +11,15 @@ endef
 
 ### targets ###
 
-# templ version comes from go.mod, so the generator matches the runtime library.
-# Lazy (=): go list runs only when gen expands the variable.
-TEMPL_VERSION = $(shell go list -m -f '{{.Version}}' github.com/a-h/templ)
+# templ and golangci-lint versions are pinned in go.mod/go.sum via tools.go.
 
 gen:
 	$(call banner,Generating templ.go files…)
-	@go run github.com/a-h/templ/cmd/templ@$(TEMPL_VERSION) generate
+	@go run github.com/a-h/templ/cmd/templ generate
 
 lint:
-	$(call banner,Installing & running GolangCI-Lint…)
-	@go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.1.6
-	@golangci-lint run ./...
+	$(call banner,Running GolangCI-Lint…)
+	@go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint run ./...
 
 test:
 	$(call banner,Running tests…)

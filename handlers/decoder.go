@@ -7,6 +7,9 @@ import (
 	"net/http"
 )
 
+// maxPostBodyBytes caps the request body read by DecodePostRequest at 1 MiB.
+const maxPostBodyBytes = 1 << 20
+
 // DecodePostRequest is used to parse post body data and apply it to the struct
 // passed into v.
 func DecodePostRequest[T any](r *http.Request, v *T) (*T, error) {
@@ -15,8 +18,14 @@ func DecodePostRequest[T any](r *http.Request, v *T) (*T, error) {
 		return nil, errors.New("method not allowed")
 	}
 
-	// Read the request body
-	body, err := io.ReadAll(r.Body)
+	// Read the request body, capped so an oversized payload fails without
+	// buffering the whole body.
+	// deliberate: MaxBytesReader is given a nil ResponseWriter because
+	// DecodePostRequest has no ResponseWriter parameter. The cap still returns
+	// *http.MaxBytesError without buffering the full body; callers that need
+	// the server requestTooLarge signal can wrap the body with a
+	// ResponseWriter themselves.
+	body, err := io.ReadAll(http.MaxBytesReader(nil, r.Body, maxPostBodyBytes))
 	if err != nil {
 		return nil, err
 	}

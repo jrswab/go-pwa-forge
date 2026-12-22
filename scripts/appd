@@ -7,15 +7,20 @@
 daemon="/var/www/server"
 daemon_execdir="/var/www"
 
+# Run the service unprivileged: rc.subr's default rc_start launches the
+# daemon through rc_exec, which drops to this non-root account.
+daemon_user=www
+
+# OpenBSD refuses non-root binds below port 1024, so the www-run service
+# binds the unprivileged loopback address. A host-side reverse proxy
+# (e.g. relayd/httpd, not installed by this repo) forwards public
+# 80/443 to this address.
+daemon_flags="-addr 127.0.0.1:8080"
+
 . /etc/rc.d/rc.subr
 
 rc_bg=YES
 rc_reload=NO
 rc_restart=YES
-
-rc_start() {
-        cd $daemon_execdir
-        $daemon & 2>&1
-}
 
 rc_cmd $1
