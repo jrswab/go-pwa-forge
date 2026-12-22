@@ -1,0 +1,83 @@
+{
+  "cli_version": "0.14.1",
+  "checkpoint_id": "01MAF504FAPMJ2SMRYCZQHNY02",
+  "session_id": "01a29e17-705a-74d4-9a0f-73e0e791a95e",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-22T15:12:59.112638035Z",
+  "branch": "adver-rev-20261222",
+  "checkpoints_count": 3,
+  "files_touched": [
+    ".github/workflows/pr-workflow.yml",
+    ".mem/ci/deploy-pipeline.md",
+    ".mem/http/composition.md",
+    ".mem/summary.md",
+    "CHANGELOG.md",
+    "README.md",
+    "deploy_pipeline_test.go",
+    "handlers/decoder.go",
+    "internal/httpapp/app.go",
+    "internal/httpapp/app_test.go"
+  ],
+  "agent": "Pi",
+  "model": "auto",
+  "turn_id": "d56b8d291d35",
+  "checkpoint_transcript_start": 142,
+  "transcript_lines_at_start": 142,
+  "compact_transcript_start": 62,
+  "token_usage": {
+    "input_tokens": 618036,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 4512154,
+    "output_tokens": 27249,
+    "api_call_count": 26
+  },
+  "session_token_usage": {
+    "input_tokens": 1002860,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 9576456,
+    "output_tokens": 75196,
+    "api_call_count": 83
+  },
+  "redaction": {
+    "replacements": 3,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 3,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "skill_events_version": 1,
+  "skill_events": [
+    {
+      "id": "pi-skill-factory-2026-12-22T14:11:13.312Z-0",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "factory"
+      },
+      "source": {
+        "agent": "pi",
+        "signal": "input_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "80e9a0c777d1",
+      "timestamp": "2026-12-22T14:11:13.312Z",
+      "native": {
+        "command": "/skill:factory"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/skill:factory",
+        "default_collapsed": true
+      }
+    }
+  ],
+  "session_metrics": {
+    "turn_count": 3
+  }
+}
