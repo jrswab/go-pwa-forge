@@ -7,6 +7,8 @@ Index of `.mem/`. Read this first, then `terminology.md` and `summary.md`, then 
 - [practices.md](practices.md) - patterns that recur in the code
 - [ci/](ci/summary.md) - GitHub Actions CI and deploy pipeline
   - [deploy-pipeline.md](ci/deploy-pipeline.md) - SHA-pinned actions, branch sanitization, tools pattern
+- [ops/](ops/summary.md) - OpenBSD service operation
+  - [openbsd-service.md](ops/openbsd-service.md) - rc.d script, `www` privilege drop, `/var/www/logs` ownership
 - [http/](http/summary.md) - HTTP request-serving surface
   - [composition.md](http/composition.md) - `httpapp` seam and the `main.go` boundary
   - [cors.md](http/cors.md) - CORS scope on app routes

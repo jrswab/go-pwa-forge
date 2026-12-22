@@ -2,8 +2,10 @@ package main
 
 import (
 	"embed"
+	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"io/fs"
 	"log"
 	"net/http"
@@ -22,15 +24,10 @@ var static embed.FS
 
 // @anchor:main:lifecycle flags, config, logging, FS rooting, listener
 func main() {
-	var (
-		port    = ":80"
-		isLocal = flag.Bool("l", false, "set local development variables")
-	)
-
-	flag.Parse()
-
-	if *isLocal {
-		port = ":3000"
+	addr, err := parseListenAddr(os.Args[1:])
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "listen address: %v\n", err)
+		os.Exit(2)
 	}
 
 	file, err := openLogFile("logs/site.log")
@@ -58,10 +55,41 @@ func main() {
 
 	handler := httpapp.New(staticFS, mediaFS, cfg.CORSAllowedOrigins)
 
-	srv := newServer(port, handler)
-	log.Printf("Starting server on port %s", port)
+	srv := newServer(addr, handler)
+	log.Printf("Starting server on %s", addr)
 	if err := srv.ListenAndServe(); err != nil {
 		log.Fatal(err)
+	}
+}
+
+// parseListenAddr resolves the listen address from command-line arguments.
+// The default is ":80" for service compatibility; "-l" selects the local
+// development address ":3000"; an explicit "-addr <host:port>" always wins
+// over "-l", independent of flag order.
+func parseListenAddr(args []string) (string, error) {
+	fs := flag.NewFlagSet("server", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	isLocal := fs.Bool("l", false, "set local development variables")
+	addr := fs.String("addr", ":80", "listen address as host:port")
+	if err := fs.Parse(args); err != nil {
+		return "", err
+	}
+	explicitAddr := false
+	fs.Visit(func(f *flag.Flag) {
+		if f.Name == "addr" {
+			explicitAddr = true
+		}
+	})
+	switch {
+	case explicitAddr:
+		if *addr == "" {
+			return "", errors.New("-addr must not be empty")
+		}
+		return *addr, nil
+	case *isLocal:
+		return ":3000", nil
+	default:
+		return *addr, nil
 	}
 }
 

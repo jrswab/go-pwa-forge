@@ -4,7 +4,7 @@
 
 ## Boundary
 
-- `main.go` (lifecycle): `-l` selects `:3000` (otherwise `:80`), opens `logs/site.log` via `openLogFile`, calls `config.Load(os.Getenv)`, roots `fs.Sub(static, "static")` and `os.DirFS("media")`, then builds the listener with `newServer(addr, handler)` and calls `ListenAndServe`. `newServer` returns an `*http.Server` with `ReadHeaderTimeout` 5s, `ReadTimeout` 15s, `WriteTimeout` 15s, `IdleTimeout` 60s, and `MaxHeaderBytes` 1 MiB.
+- `main.go` (lifecycle): `parseListenAddr` resolves `-addr <host:port>` (default `:80`), `-l` (`:3000`), with explicit `-addr` winning over `-l` regardless of order; `openLogFile` opens `logs/site.log`, `config.Load(os.Getenv)` loads config, `fs.Sub(static, "static")` and `os.DirFS("media")` root the filesystems, then `newServer(addr, handler)` builds the listener and calls `ListenAndServe`. `newServer` returns an `*http.Server` with `ReadHeaderTimeout` 5s, `ReadTimeout` 15s, `WriteTimeout` 15s, `IdleTimeout` 60s, and `MaxHeaderBytes` 1 MiB.
 - `httpapp.New(staticFS, mediaFS, corsOrigins)` (`internal/httpapp/app.go`) takes rooted filesystems and returns `http.Handler`.
 
 ```go

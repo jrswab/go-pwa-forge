@@ -108,6 +108,23 @@ The template includes two GitHub Actions workflows. Every action is pinned to a 
 - Deploys to `/var/www/`
 - Restarts the OpenBSD service
 
+### OpenBSD Service
+
+`scripts/init_obsd.sh` installs `scripts/appd` as `/etc/rc.d/appd` (`chmod 755`) and enables it with `rcctl enable appd`. The service runs the server binary `/var/www/server` unprivileged as the `www` user via rc.subr (`daemon_user=www`, default `rc_exec`-based `rc_start`), with working directory `/var/www` and `daemon_flags="-addr 127.0.0.1:8080"`.
+
+The app binds `127.0.0.1:8080` (unprivileged) because OpenBSD refuses non-root binds below port 1024, so a `www`-run service cannot bind `:80`. A reverse proxy on the host — e.g. OpenBSD `relayd` or `httpd`, or another proxy — terminates TLS and forwards public `:80`/`:443` traffic to `127.0.0.1:8080`. This repository does not install or configure a reverse proxy; set one up on the target host.
+
+`main.go` accepts `-addr <host:port>` (default `:80`, kept for compatibility) and `-l` (local development, `:3000`). An explicit `-addr` wins over `-l` regardless of order.
+
+Operational prerequisite: the server creates `logs/site.log` relative to `/var/www`, so `www` must be able to write the log directory. On a stock host `/var/www` is root-owned, and a host that previously ran the service as root may have a root-owned `/var/www/logs/site.log`; use `chown -R` so existing files are handed over too:
+
+```sh
+mkdir -p /var/www/logs && chown -R www /var/www/logs
+rcctl restart appd
+```
+
+`/var/www/media` is served through `os.DirFS("media")` in `main.go`, so `www` needs read and execute permission on `/var/www/media` to serve files; write permission is only needed if media uploads are added later.
+
 ### Required Secrets
 
 - `SSH_HOST` - Deployment server hostname

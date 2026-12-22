@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `main.go`: new `-addr <host:port>` flag sets the listen address (default `:80` kept for compatibility; `-l` still selects `:3000`; an explicit `-addr` wins over `-l` regardless of order). `parseListenAddr` makes flag resolution testable; covered by `main_test.go`.
 - `.mem/` in the repository root: tracked project memory, indexed by `.mem/mem-map.md`, seeded from the HTTP composition, CORS, configuration, frontend, and anchor-tag decisions in the code.
 
 ### Changed
@@ -50,6 +51,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Security
 
+- `scripts/appd`, `main.go`, `main_test.go`, `scripts_test.go`: the OpenBSD service now runs unprivileged as `www`. It sets `daemon_user=www` before sourcing rc.subr and before `rc_cmd $1` (single assignment, no later reassignment) and drops the custom `rc_start` that exec'd `$daemon` as root, using rc.subr's default `rc_start`/`rc_exec` instead. `daemon_flags="-addr 127.0.0.1:8080"` binds an unprivileged loopback port via the new `-addr` flag, because OpenBSD refuses non-root binds below port 1024. A host-side reverse proxy (e.g. OpenBSD relayd/httpd or another proxy; not installed by this repo) terminates TLS and forwards public 80/443 to `127.0.0.1:8080`. `rc_bg=YES`, `rc_reload=NO`, and `rc_restart=YES` are unchanged, and `scripts/init_obsd.sh` still copies `appd` to `/etc/rc.d/`, chmods it `755`, and runs `rcctl enable appd` (cp before chmod before rcctl enable). Because the server creates `logs/site.log` relative to `daemon_execdir` (`/var/www`), `www` must own `/var/www/logs`; `mkdir -p /var/www/logs && chown -R www /var/www/logs` also hands over a pre-existing root-owned `site.log`. Serving `/var/www/media` via `os.DirFS("media")` needs read/execute permission for `www`; write is only needed for future uploads. Covered by `scripts_test.go` and `main_test.go`.
 - `.github/workflows/pr-workflow.yml` deploy job: the branch name is passed to a shell step through the `BRANCH_NAME` env var (never interpolated into the script), sanitized with `printf '%s' "$BRANCH_NAME" | sed 's/[^A-Za-z0-9._-]/-/g'` into `$GITHUB_OUTPUT`, and the scp `target` uses `/var/www/builds/${{ steps.branch.outputs.name }}/` instead of raw `github.ref_name`. `deploy_pipeline_test.go` runs the sanitizer against hostile branch names and checks that actions are SHA-pinned and Makefile tools resolve through `go.sum`.
 - `main.go` `openLogFile`: the log directory is forced to `0755` and `logs/site.log` to `0640` as effective modes, regardless of umask or pre-existing permissions (the file was opened with `0o666` and the directory was only created when missing). Tests in `main_test.go` cover umask `000`/`077` and pre-existing permissive modes.
 - `.gitignore`: ignores `logs/` and `media/` runtime content, so starting the server leaves `git status` clean. No files under those paths are tracked.

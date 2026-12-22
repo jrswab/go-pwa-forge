@@ -110,6 +110,39 @@ func TestOpenLogFile_TightensPreexistingPermissions(t *testing.T) {
 	}
 }
 
+func TestParseListenAddr(t *testing.T) {
+	tests := []struct {
+		name string
+		args []string
+		want string
+	}{
+		{name: "default", args: nil, want: ":80"},
+		{name: "local flag", args: []string{"-l"}, want: ":3000"},
+		{name: "addr override", args: []string{"-addr", "127.0.0.1:8080"}, want: "127.0.0.1:8080"},
+		{name: "explicit addr wins over -l", args: []string{"-l", "-addr", "127.0.0.1:8080"}, want: "127.0.0.1:8080"},
+		{name: "order independent", args: []string{"-addr", "127.0.0.1:8080", "-l"}, want: "127.0.0.1:8080"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := parseListenAddr(tt.args)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got != tt.want {
+				t.Fatalf("parseListenAddr(%q) = %q, want %q", tt.args, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestParseListenAddr_Errors(t *testing.T) {
+	for _, args := range [][]string{{"-addr", ""}, {"-unknown"}} {
+		if _, err := parseListenAddr(args); err == nil {
+			t.Errorf("parseListenAddr(%q) succeeded, want error", args)
+		}
+	}
+}
+
 func TestNewServer_SetsTimeoutsAndLimits(t *testing.T) {
 	handler := http.NotFoundHandler()
 	srv := newServer(":3000", handler)
