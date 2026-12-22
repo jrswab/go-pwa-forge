@@ -137,6 +137,41 @@ These secrets are optional for the template. Without them the build still runs a
 
 - `CORS_ALLOWED_ORIGINS` - Optional. Unset or blank means no CORS. Comma-separated exact origins (`scheme://host[:port]`, `http` or `https`); a malformed list stops startup.
 
+## Security defaults
+
+This template ships hardened defaults that derived projects inherit. Rationale and decision records live under `.mem/`.
+
+### Proxy and TLS posture
+
+- The OpenBSD service `scripts/appd` runs `/var/www/server` unprivileged as `www` with `daemon_flags="-addr 127.0.0.1:8080"`, so the app binds loopback `127.0.0.1:8080` only.
+- A host-side reverse proxy (for example OpenBSD `relayd` or `httpd`, or another proxy) terminates TLS and forwards public `:80`/`:443` traffic to `127.0.0.1:8080`. This repository does not install or configure a reverse proxy.
+- `main.go` accepts `-addr <host:port>` (default `:80`, kept for compatibility) and `-l` (local development, `:3000`); an explicit `-addr` wins over `-l` regardless of order. OpenBSD refuses non-root binds below port 1024, which is why the service passes `-addr 127.0.0.1:8080` instead of `:80`.
+
+### Security headers and vendored Datastar
+
+`securityHeaders` in `internal/httpapp/app.go` is the outermost middleware in `newApp`, so every response (pages, static/media files, 404s, and recovered panics) carries:
+
+- `Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'`
+- `X-Content-Type-Options: nosniff`
+- `X-Frame-Options: DENY`
+- `Referrer-Policy: strict-origin-when-cross-origin`
+
+Datastar v1.0.5 is vendored at `static/datastar.js` and loaded from `/static/datastar.js`; no template loads a CDN script. The inline service-worker registration and PWA-install scripts are self-hosted at `static/sw-register.js` and `static/pwa-install.js`.
+
+**Inherited CSP constraint:** Datastar evaluates `data-*` expressions with `Function()`, so `script-src` keeps `'unsafe-eval'`. The shipped policy also keeps `'unsafe-inline'` for styles because the home template has one inline style. Inline **scripts** are therefore blocked by `script-src 'self'` (aside from the `'unsafe-eval'` Datastar needs): move code to self-hosted files or adjust the policy deliberately rather than weakening it blindly. Inline **styles** are already allowed by `style-src 'self' 'unsafe-inline'` and need no policy change. See `.mem/frontend/csp.md`.
+
+### CSRF
+
+No state-changing route exists at HEAD (`GET /` only, plus the read-only `/static/*` and `/media/*` file routes). Derived projects **must** add CSRF protection (for example a token strategy or an appropriate `SameSite` cookie policy) when they add their first `POST`, `PUT`, `PATCH`, `DELETE`, or other state-changing route. CORS is not CSRF protection. See `.mem/http/csrf.md`.
+
+### Other hardening
+
+- **Request limits:** `main.go` builds the listener with `ReadHeaderTimeout` 5s, `ReadTimeout` 15s, `WriteTimeout` 15s, `IdleTimeout` 60s, and a 1 MiB `MaxHeaderBytes`; `handlers.DecodePostRequest` caps request bodies at 1 MiB with `http.MaxBytesReader`.
+- **No directory listings:** `/static/*` and `/media/*` serve files and `index.html` directories only; a directory without `index.html` returns 404, never a filename listing.
+- **Render errors:** a Templ render failure logs the cause server-side and sends the client only a generic `internal server error` body, preserving the intended status.
+- **Logs and runtime state:** `logs/site.log` is created `0640` (log directory `0755`), and `logs/` and `media/` are gitignored so runtime state is not committed.
+- **Pinned supply chain:** every GitHub Actions `uses:` is pinned to a full commit SHA, deploy paths use a sanitized branch name, and `make gen`/`make lint` run templ and golangci-lint through the module's `go.mod`/`go.sum` via `tools.go`.
+
 ## Contributing
 
 Contributions are welcome! Please feel free to submit a Pull Request.

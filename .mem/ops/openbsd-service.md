@@ -24,7 +24,7 @@ rc_restart=YES
 rc_cmd $1
 ```
 
-There is no root direct-exec path: the earlier `rc_start() { cd $daemon_execdir; $daemon & 2>&1; }` ran the server as root and is removed. `scripts/init_obsd.sh` is intentionally unchanged by the privilege drop.
+There is no root direct-exec path: `scripts/appd` defines no custom `rc_start` and never execs `$daemon` directly. `scripts/init_obsd.sh` installs and enables the script unchanged.
 
 ## Proxy and TLS posture
 
@@ -42,7 +42,7 @@ flowchart LR
 
 ## Ownership prerequisite
 
-`main.go` opens `logs/site.log` relative to the process cwd, which is `/var/www` under the service. On a stock host `/var/www` is root-owned, so `www` cannot create `logs/` there, and a host that previously ran the service as root may have a root-owned `/var/www/logs/site.log`. Operators must create and recursively hand over the writable log directory before starting the service:
+`main.go` opens `logs/site.log` relative to the process cwd, which is `/var/www` under the service. On a stock host `/var/www` is root-owned, so `www` cannot create `logs/` there, and an existing root-owned `/var/www/logs/site.log` blocks writes. Operators must create and recursively hand over the writable log directory before starting the service:
 
 ```sh
 mkdir -p /var/www/logs && chown -R www /var/www/logs
@@ -53,9 +53,18 @@ rcctl restart appd
 
 ## Verification
 
-On the target host, after `rcctl restart appd`:
+On the target host, install and enable the service first (the same steps as `scripts/init_obsd.sh`; the commands below are run from the repository root, the directory containing `scripts/appd`; `scripts/init_obsd.sh` itself is run from `scripts/`):
 
 ```sh
+cp scripts/appd /etc/rc.d/appd
+chmod 755 /etc/rc.d/appd
+rcctl enable appd
+```
+
+Ensure `/var/www/logs` ownership (see above), then start or restart the service and check:
+
+```sh
+rcctl restart appd
 pgrep -f /var/www/server | xargs ps -o user= -p
 # expect: www
 netstat -an | grep '127.0.0.1.8080'

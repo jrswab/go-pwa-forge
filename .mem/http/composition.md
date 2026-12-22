@@ -27,6 +27,7 @@ Routes:
 - `GET /` calls `handlers.Home`.
 - `/static/*` and `/media/*` serve their rooted filesystems through `noDirListing` (`internal/httpapp/app.go`): normal `http.FileServer` semantics for files (range requests, Content-Type detection), and directories are never listed — a directory with a non-directory `index.html` serves that index, a directory without one returns 404, with or without a trailing slash. Only `/static` forces `.js` files to `application/javascript`; `/media` keeps standard Content-Type detection. Request paths are `path.Clean`-ed against the fsys root, so traversal stays clamped inside the mounted filesystem.
 - `handlers.Render` (`handlers/render.go`) commits Content-Type and the intended status before rendering; on a render failure the error (with method and path) is logged server-side and the client body gets only a generic `internal server error` message — `err.Error()` never reaches the response.
+- No state-changing route exists at HEAD (`GET /` only). Derived projects must add CSRF protection with their first state-changing route; see [csrf.md](csrf.md).
 
 ```mermaid
 flowchart LR
@@ -66,4 +67,4 @@ flowchart LR
 - Rejected: choosing filesystem roots inside `httpapp`. That couples composition to the embed and host layout.
 - `newApp` returns `*chi.Mux` so tests can register probe routes. `New` returns `http.Handler`.
 
-Related: [cors.md](cors.md), [../config/cors-origins.md](../config/cors-origins.md), [../frontend/csp.md](../frontend/csp.md).
+Related: [cors.md](cors.md), [csrf.md](csrf.md), [../config/cors-origins.md](../config/cors-origins.md), [../frontend/csp.md](../frontend/csp.md).

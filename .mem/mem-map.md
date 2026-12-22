@@ -12,6 +12,7 @@ Index of `.mem/`. Read this first, then `terminology.md` and `summary.md`, then 
 - [http/](http/summary.md) - HTTP request-serving surface
   - [composition.md](http/composition.md) - `httpapp` seam and the `main.go` boundary
   - [cors.md](http/cors.md) - CORS scope on app routes
+  - [csrf.md](http/csrf.md) - no state-changing routes at HEAD; CSRF constraint for derived projects
 - [config/](config/summary.md) - environment configuration
   - [cors-origins.md](config/cors-origins.md) - `CORS_ALLOWED_ORIGINS` parsing and validation
 - [frontend/](frontend/summary.md) - Datastar-first UI

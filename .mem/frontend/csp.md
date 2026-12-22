@@ -16,7 +16,7 @@ const contentSecurityPolicy = "default-src 'self'; script-src 'self' 'unsafe-eva
 
 ## Inline styles
 
-`views/home/home_content.templ` has one inline `style="font-size: 1.2rem"` on the PWA alert heading, and `static/output.css` is empty. `style-src` keeps `'unsafe-inline'` so rendering stays unchanged. All scripts are external self-hosted files: `/static/datastar.js`, `/static/sw-register.js`, and `/static/pwa-install.js`. `static/offline.html` uses the local `/static/output.css` stylesheet only (its Bootstrap CDN link is removed), with absolute `/static/manifest.json` and `/media/images/...` paths so it renders and resolves assets from `/static/offline.html`.
+`views/home/home_content.templ` has one inline `style="font-size: 1.2rem"` on the PWA alert heading, and `static/output.css` is empty. `style-src` keeps `'unsafe-inline'` for that inline style. All scripts are external self-hosted files: `/static/datastar.js`, `/static/sw-register.js`, and `/static/pwa-install.js`. `static/offline.html` uses only the local `/static/output.css` stylesheet (no CDN), with absolute `/static/manifest.json` and `/media/images/...` paths so it renders and resolves assets from `/static/offline.html`.
 
 ## Invariants
 
