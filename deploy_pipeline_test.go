@@ -1,6 +1,10 @@
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"io"
 	"os"
 	"os/exec"
 	"path"
@@ -74,18 +78,8 @@ func TestPRWorkflowSanitizesBranchName(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.in, func(t *testing.T) {
-			out := filepath.Join(t.TempDir(), "github_output")
-			cmd := exec.Command("bash", "-c", script)
-			cmd.Env = append(os.Environ(), "BRANCH_NAME="+tc.in, "GITHUB_OUTPUT="+out)
-			if b, err := cmd.CombinedOutput(); err != nil {
-				t.Fatalf("sanitize %q: %v\n%s", tc.in, err, b)
-			}
-			gotBytes, err := os.ReadFile(out)
-			if err != nil {
-				t.Fatalf("read GITHUB_OUTPUT: %v", err)
-			}
-			got := strings.TrimSpace(string(gotBytes))
-			if want := "name=" + tc.want; got != want {
+			got := runBranchSanitizer(t, script, tc.in)
+			if want := "name=" + tc.want + "-" + branchHash(tc.in); got != want {
 				t.Fatalf("GITHUB_OUTPUT = %q, want %q", got, want)
 			}
 			name := strings.TrimPrefix(got, "name=")
@@ -97,6 +91,43 @@ func TestPRWorkflowSanitizesBranchName(t *testing.T) {
 				t.Fatalf("sanitized name %q escapes /var/www/builds/ (dest %q)", name, dest)
 			}
 		})
+	}
+}
+
+func branchHash(branch string) string {
+	sum := sha256.Sum256([]byte(branch))
+	return hex.EncodeToString(sum[:])[:8]
+}
+
+func runBranchSanitizer(t *testing.T, script, branch string) string {
+	t.Helper()
+	out := filepath.Join(t.TempDir(), "github_output")
+	cmd := exec.Command("bash", "-c", script)
+	cmd.Env = append(os.Environ(), "BRANCH_NAME="+branch, "GITHUB_OUTPUT="+out)
+	if b, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("sanitize %q: %v\n%s", branch, err, b)
+	}
+	gotBytes, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatalf("read GITHUB_OUTPUT: %v", err)
+	}
+	return strings.TrimSpace(string(gotBytes))
+}
+
+func TestPRWorkflowSanitizerAvoidsCollisions(t *testing.T) {
+	workflow := readRepoFile(t, ".github/workflows/pr-workflow.yml")
+	script := extractBranchSanitizer(t, workflow)
+
+	slash := runBranchSanitizer(t, script, "feature/login")
+	dash := runBranchSanitizer(t, script, "feature-login")
+	if slash == dash {
+		t.Fatalf("feature/login and feature-login both sanitize to %q", slash)
+	}
+	if want := "name=feature-login-" + branchHash("feature/login"); slash != want {
+		t.Fatalf("feature/login = %q, want %q", slash, want)
+	}
+	if want := "name=feature-login-" + branchHash("feature-login"); dash != want {
+		t.Fatalf("feature-login = %q, want %q", dash, want)
 	}
 }
 
@@ -163,8 +194,18 @@ func dedent(lines []string) string {
 
 func TestMakefileToolsUseModuleGoSum(t *testing.T) {
 	makefile := readRepoFile(t, "Makefile")
-	if strings.Contains(makefile, "templ@") || strings.Contains(makefile, "golangci-lint@") {
-		t.Errorf("Makefile bypasses go.sum with an @version tool install")
+
+	// Check command lines, not comments: tool invocations must use `go run`
+	// without an @version suffix.
+	cmdLineRe := regexp.MustCompile(`(?m)^\s*@?go\s+(?:run|install)\s+(\S+)`)
+	invocations := cmdLineRe.FindAllStringSubmatch(makefile, -1)
+	if len(invocations) == 0 {
+		t.Fatal("Makefile has no go run/install invocations")
+	}
+	for _, m := range invocations {
+		if strings.Contains(m[1], "@") {
+			t.Errorf("Makefile tool invocation %q uses @version instead of go.mod/go.sum", strings.TrimSpace(m[0]))
+		}
 	}
 	for _, want := range []string{
 		"go run github.com/a-h/templ/cmd/templ generate",
@@ -193,6 +234,87 @@ func TestMakefileToolsUseModuleGoSum(t *testing.T) {
 	} {
 		if !strings.Contains(goMod, want) {
 			t.Errorf("go.mod missing %q", want)
+		}
+	}
+
+	// Verify effective module resolution through go list, not just text.
+	wantVersions := map[string]string{
+		"github.com/a-h/templ":                 "v0.3.819",
+		"github.com/golangci/golangci-lint/v2": "v2.1.6",
+	}
+
+	listModules := exec.Command("go", "list", "-m", "-json", "github.com/a-h/templ", "github.com/golangci/golangci-lint/v2")
+	out, err := listModules.CombinedOutput()
+	if err != nil {
+		t.Fatalf("go list -m -json: %v\n%s", err, out)
+	}
+	type listedModule struct {
+		Path    string
+		Version string
+		Replace *struct {
+			Path    string
+			Version string
+		}
+	}
+	foundVersions := map[string]string{}
+	dec := json.NewDecoder(strings.NewReader(string(out)))
+	for {
+		var m listedModule
+		if err := dec.Decode(&m); err != nil {
+			if err == io.EOF {
+				break
+			}
+			t.Fatalf("decode go list -m -json: %v\n%s", err, out)
+		}
+		if m.Replace != nil {
+			t.Errorf("module %s is replaced (%+v), want no Replace", m.Path, *m.Replace)
+		}
+		foundVersions[m.Path] = m.Version
+	}
+	for mod, want := range wantVersions {
+		if got := foundVersions[mod]; got != want {
+			t.Errorf("go list -m %s = %q, want %q", mod, got, want)
+		}
+	}
+
+	listPackages := exec.Command("go", "list", "-f", "{{.ImportPath}}",
+		"github.com/a-h/templ/cmd/templ",
+		"github.com/golangci/golangci-lint/v2/cmd/golangci-lint",
+	)
+	out, err = listPackages.CombinedOutput()
+	if err != nil {
+		t.Fatalf("go list tool packages: %v\n%s", err, out)
+	}
+	resolved := map[string]bool{}
+	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+		resolved[strings.TrimSpace(line)] = true
+	}
+	for _, pkg := range []string{
+		"github.com/a-h/templ/cmd/templ",
+		"github.com/golangci/golangci-lint/v2/cmd/golangci-lint",
+	} {
+		if !resolved[pkg] {
+			t.Errorf("go list did not resolve tool package %q (got %v)", pkg, resolved)
+		}
+	}
+
+	goSum := readRepoFile(t, "go.sum")
+	goSumLines := strings.Split(goSum, "\n")
+	for mod, ver := range wantVersions {
+		for _, prefix := range []string{
+			mod + " " + ver + " h1:",
+			mod + " " + ver + "/go.mod h1:",
+		} {
+			found := false
+			for _, line := range goSumLines {
+				if strings.HasPrefix(line, prefix) {
+					found = true
+					break
+				}
+			}
+			if !found {
+				t.Errorf("go.sum missing entry for %q", prefix)
+			}
 		}
 	}
 }

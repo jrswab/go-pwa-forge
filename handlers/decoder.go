@@ -20,6 +20,11 @@ func DecodePostRequest[T any](r *http.Request, v *T) (*T, error) {
 
 	// Read the request body, capped so an oversized payload fails without
 	// buffering the whole body.
+	// deliberate: MaxBytesReader is given a nil ResponseWriter because
+	// DecodePostRequest has no ResponseWriter parameter. The cap still returns
+	// *http.MaxBytesError without buffering the full body; callers that need
+	// the server requestTooLarge signal can wrap the body with a
+	// ResponseWriter themselves.
 	body, err := io.ReadAll(http.MaxBytesReader(nil, r.Body, maxPostBodyBytes))
 	if err != nil {
 		return nil, err

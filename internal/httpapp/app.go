@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"path"
 	"strings"
+	"time"
 
 	"github.com/jrswab/go-htmx-forge/config"
 	"github.com/jrswab/go-htmx-forge/handlers"
@@ -76,14 +77,30 @@ func newApp(staticFS fs.FS, mediaFS fs.FS, corsOrigins []string) *chi.Mux {
 	// filename listing; only index.html content or 404. No CORS policy.
 	staticHandler := noDirListing(staticFS, "/static")
 	r.Handle("/static/*", http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		extendFileWriteDeadline(w)
 		if strings.HasSuffix(req.URL.Path, ".js") {
 			w.Header().Set("Content-Type", "application/javascript")
 		}
 		staticHandler.ServeHTTP(w, req)
 	}))
-	r.Handle("/media/*", noDirListing(mediaFS, "/media"))
+	mediaHandler := noDirListing(mediaFS, "/media")
+	r.Handle("/media/*", http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		extendFileWriteDeadline(w)
+		mediaHandler.ServeHTTP(w, req)
+	}))
 
 	return r
+}
+
+// fileWriteTimeout is the per-request write bound for file downloads, longer
+// than the server-wide 15s WriteTimeout so large files are not cut off.
+const fileWriteTimeout = 5 * time.Minute
+
+// extendFileWriteDeadline raises the response write deadline for file routes.
+// It is best-effort: writers without deadline support (httptest, custom
+// wrappers) return http.ErrNotSupported, which is ignored.
+func extendFileWriteDeadline(w http.ResponseWriter) {
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(fileWriteTimeout))
 }
 
 // contentSecurityPolicy allows only self-hosted scripts and styles. Datastar

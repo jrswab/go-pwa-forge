@@ -47,7 +47,8 @@ flowchart LR
 ## Request limits
 
 - The listener enforces per-connection header/read/write/idle deadlines and a 1 MiB header limit through `newServer` in `main.go`. Tests in `main_test.go` assert the fields are nonzero and explicit.
-- `handlers.DecodePostRequest` caps request bodies at 1 MiB (`maxPostBodyBytes`) with `http.MaxBytesReader`; over-cap bodies fail with `*http.MaxBytesError` before the full payload is buffered. Tests are in `handlers/decoder_test.go`.
+- The server-wide `WriteTimeout` stays 15s. The `/static/*` and `/media/*` handlers call `http.NewResponseController(w).SetWriteDeadline(time.Now().Add(5*time.Minute))` before serving so large file downloads are not cut off; `http.ErrNotSupported` is ignored so `httptest` and custom writers keep working. `TestFileRoutesExtendWriteDeadline` in `internal/httpapp/app_test.go` asserts file routes set a deadline around now+5m while `/` does not.
+- `handlers.DecodePostRequest` (exported helper for future POST routes; no state-changing route exists at HEAD, see [csrf.md](csrf.md)) caps request bodies at 1 MiB (`maxPostBodyBytes`) with `http.MaxBytesReader`; over-cap bodies fail with `*http.MaxBytesError` before the full payload is buffered. `deliberate:` `MaxBytesReader` receives a nil `ResponseWriter` because `DecodePostRequest` has no `ResponseWriter` parameter; the cap still works, and callers needing the server request-too-large signal can supply their own `ResponseWriter`. Tests are in `handlers/decoder_test.go`.
 
 ## Runtime state and permissions
 

@@ -100,7 +100,7 @@ The template includes two GitHub Actions workflows. Every action is pinned to a 
 ### PR Workflow
 - Triggers on pushes to non-master branches
 - Runs linting and tests
-- Deploys to `/var/www/builds/<sanitized-branch-name>/` (characters outside `[A-Za-z0-9._-]` become `-`)
+- Deploys to `/var/www/builds/<sanitized-branch-name>-<hash>/` (characters outside `[A-Za-z0-9._-]` become `-`; `<hash>` is the first 8 hex characters of the original branch name's SHA-256 so sanitized collisions stay distinct)
 
 ### Production Workflow
 - Triggers on pushes to master
@@ -166,11 +166,11 @@ No state-changing route exists at HEAD (`GET /` only, plus the read-only `/stati
 
 ### Other hardening
 
-- **Request limits:** `main.go` builds the listener with `ReadHeaderTimeout` 5s, `ReadTimeout` 15s, `WriteTimeout` 15s, `IdleTimeout` 60s, and a 1 MiB `MaxHeaderBytes`; `handlers.DecodePostRequest` caps request bodies at 1 MiB with `http.MaxBytesReader`.
+- **Request limits:** `main.go` builds the listener with `ReadHeaderTimeout` 5s, `ReadTimeout` 15s, `WriteTimeout` 15s, `IdleTimeout` 60s, and a 1 MiB `MaxHeaderBytes`; `/static/*` and `/media/*` extend the per-request write deadline to 5 minutes so large downloads are not cut off by the 15s `WriteTimeout`. `handlers.DecodePostRequest` is an exported helper for future POST routes (no state-changing route exists at HEAD; see the CSRF note) and caps request bodies at 1 MiB with `http.MaxBytesReader`.
 - **No directory listings:** `/static/*` and `/media/*` serve files and `index.html` directories only; a directory without `index.html` returns 404, never a filename listing.
 - **Render errors:** a Templ render failure logs the cause server-side and sends the client only a generic `internal server error` body, preserving the intended status.
 - **Logs and runtime state:** `logs/site.log` is created `0640` (log directory `0755`), and `logs/` and `media/` are gitignored so runtime state is not committed.
-- **Pinned supply chain:** every GitHub Actions `uses:` is pinned to a full commit SHA, deploy paths use a sanitized branch name, and `make gen`/`make lint` run templ and golangci-lint through the module's `go.mod`/`go.sum` via `tools.go`.
+- **Pinned supply chain:** every GitHub Actions `uses:` is pinned to a full commit SHA, deploy paths use a sanitized, hash-suffixed branch name, and `make gen`/`make lint` run templ and golangci-lint through the module's `go.mod`/`go.sum` via `tools.go`.
 
 ## Contributing
 

@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+	"time"
 )
 
 func testFS() (staticFS, mediaFS fs.FS) {
@@ -279,6 +280,64 @@ func TestDirectoryListingDisabled(t *testing.T) {
 		h.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/media//pic.txt", nil))
 		if rr.Code != http.StatusOK || rr.Body.String() != "media-pic" {
 			t.Fatalf("status %d body %q", rr.Code, rr.Body.String())
+		}
+	})
+}
+
+type writeDeadlineRecorder struct {
+	*httptest.ResponseRecorder
+	deadlines []time.Time
+}
+
+func (w *writeDeadlineRecorder) SetWriteDeadline(t time.Time) error {
+	w.deadlines = append(w.deadlines, t)
+	return nil
+}
+
+func TestFileRoutesExtendWriteDeadline(t *testing.T) {
+	const fileTimeout = 5 * time.Minute
+	h := newTestHandler()
+
+	assertDeadline := func(t *testing.T, deadlines []time.Time, before, after time.Time) {
+		t.Helper()
+		if len(deadlines) != 1 {
+			t.Fatalf("SetWriteDeadline called %d times, want 1", len(deadlines))
+		}
+		if deadlines[0].Before(before) || deadlines[0].After(after) {
+			t.Fatalf("deadline %v not in [%v, %v]", deadlines[0], before, after)
+		}
+	}
+
+	for _, tc := range []struct {
+		path string
+		body string
+	}{
+		{"/static/hello.txt", "static-hello"},
+		{"/media/pic.txt", "media-pic"},
+	} {
+		t.Run(tc.path, func(t *testing.T) {
+			before := time.Now()
+			w := &writeDeadlineRecorder{ResponseRecorder: httptest.NewRecorder()}
+			h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, tc.path, nil))
+			after := time.Now()
+			if w.Code != http.StatusOK || w.Body.String() != tc.body {
+				t.Fatalf("status %d body %q, want 200 %q", w.Code, w.Body.String(), tc.body)
+			}
+			assertDeadline(t, w.deadlines, before.Add(fileTimeout), after.Add(fileTimeout))
+		})
+	}
+
+	t.Run("home keeps global deadline", func(t *testing.T) {
+		w := &writeDeadlineRecorder{ResponseRecorder: httptest.NewRecorder()}
+		h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/", nil))
+		if w.Code != http.StatusOK {
+			t.Fatalf("status %d", w.Code)
+		}
+		if len(w.deadlines) != 0 {
+			t.Fatalf("SetWriteDeadline called %d times on /, want 0", len(w.deadlines))
+		}
+		if !strings.Contains(w.Body.String(), "progressive web app") {
+			t.Fatalf("home body missing marker: %q", w.Body.String())
 		}
 	})
 }
